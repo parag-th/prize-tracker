@@ -83,18 +83,21 @@ nav{overflow-x:auto}nav button{white-space:nowrap}
 
 <script type="module">
 /* ---------- Firebase + Google sign-in (optional) ----------
-   1. Firebase Console > Build > Authentication > Sign-in method: enable "Google".
-   2. Authentication > Settings > Authorized domains: add the domain this page is served from.
-   3. Build > Firestore Database: create it, then set these rules:
+   You do NOT need to edit this file: on first open the app asks you to paste your Firebase web config
+   (Firebase Console > Project settings > Your apps > Web app > Config). It is kept in this browser.
+   Optional: paste the config object below instead to bake it into the file.
+   Also needed in Firebase: Authentication > Sign-in method > enable Google; Authentication > Settings >
+   Authorized domains > add the domain you host this page on; Firestore Database created, with rules:
         rules_version = '2';
         service cloud.firestore { match /databases/{db}/documents {
           match /users/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid; }
         } }
-   4. Project settings > Your apps > Web app: paste its config below.
-   Leave as null to run without sign-in (data stays in this browser).
    Data is stored per user at users/{uid}. Sign-in does not work from a file:// page. */
-const FIREBASE_CONFIG = null;
-// const FIREBASE_CONFIG = { apiKey:"...", authDomain:"...", projectId:"...", appId:"..." };
+const BUILT_IN_CONFIG = null;
+// const BUILT_IN_CONFIG = { apiKey:"...", authDomain:"...", projectId:"...", appId:"..." };
+const CFG_KEY = 'prizeTracker.fbcfg', MODE_KEY = 'prizeTracker.mode';
+const readJson = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+let FIREBASE_CONFIG = BUILT_IN_CONFIG || readJson(CFG_KEY);
 const CUR = '$';          // change currency symbol here
 const KEY = 'prizeTracker.v1';
 
@@ -117,8 +120,9 @@ const lostOf = p => p.resets.reduce((a, r) => a + r.amount, 0);
 const emptyState = () => ({ prizes: [], lists: [], folders: [], notes: [], nfolders: [] });
 const normalize = () => { S.prizes ||= []; S.lists ||= []; S.folders ||= []; S.notes ||= []; S.nfolders ||= []; };
 let fb = null, user = null, ready = false, dirty = false, lastWrite = 0, unsub = null, syncMsg = '', authErr = '';
-let authState = FIREBASE_CONFIG ? 'init' : 'in';      // init | out | loading | in | error
-const needAuth = () => FIREBASE_CONFIG && authState !== 'in';
+let authState = FIREBASE_CONFIG ? 'init' : (localStorage.getItem(MODE_KEY) == 'local' ? 'in' : 'setup');   // init | setup | out | loading | in | error
+let cfgDraft = '', cfgErr = '';
+const needAuth = () => authState !== 'in';
 const setSync = m => { syncMsg = m; const el = $('#sync'); if (el) el.textContent = m; };
 const resetUi = () => { tab = 'analytics'; wFolder = null; wSel = false; wTag = null; modal = null; wPicked.clear(); nOpen = null; nFolder = null; nSel = false; nTag = null; nQuery = ''; nPicked.clear(); };
 
@@ -129,7 +133,10 @@ async function loadFirebase() {
   return { au, fs, auth: au.getAuth(a), db: fs.getFirestore(a) };
 }
 async function boot() {
-  if (!FIREBASE_CONFIG) { try { S = JSON.parse(localStorage.getItem(KEY)) || S; } catch (e) {} normalize(); setSync('Saved in this browser'); return render(); }
+  if (!FIREBASE_CONFIG) {
+    if (authState == 'in') { S = readJson(KEY) || S; normalize(); setSync('Saved in this browser'); }
+    return render();
+  }
   render();
   try { fb = await loadFirebase(); }
   catch (e) { console.error(e); authState = 'error'; authErr = 'Could not load Firebase. Check your connection and config.'; return render(); }
@@ -178,6 +185,27 @@ async function flush() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
+const CFG_FIELDS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+function parseCfg(txt) {                 // accepts the Firebase console snippet or plain JSON; nothing is executed
+  const o = {}; String(txt).replace(/["']?([A-Za-z]\w*)["']?\s*:\s*["']([^"']*)["']/g, (m, k, v) => { if (CFG_FIELDS.includes(k)) o[k] = v.trim(); return m; });
+  if (!o.apiKey || !o.projectId || !o.appId) return null;
+  o.authDomain ||= o.projectId + '.firebaseapp.com';
+  return o;
+}
+function saveCfg() {
+  cfgDraft = $('#cfgin').value; const c = parseCfg(cfgDraft);
+  if (!c) { cfgErr = "Couldn't find apiKey, projectId and appId in that text. Paste the whole config from Firebase Console > Project settings > Your apps."; return render(); }
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); localStorage.removeItem(MODE_KEY); } catch (e) { cfgErr = 'Could not save the config in this browser.'; return render(); }
+  location.reload();
+}
+function openSetup() { cfgErr = ''; authState = 'setup'; render(); }
+function cancelSetup() { cfgErr = ''; authState = !FIREBASE_CONFIG ? 'in' : user ? 'in' : 'out'; if (!FIREBASE_CONFIG && !ready) { S = readJson(KEY) || S; normalize(); setSync('Saved in this browser'); } render(); }
+function useLocal() { try { localStorage.setItem(MODE_KEY, 'local'); } catch (e) {} authState = 'in'; cfgErr = ''; S = readJson(KEY) || S; normalize(); setSync('Saved in this browser'); render(); }
+function disconnect() {
+  if (!confirm('Remove the saved Firebase config from this browser?\n\nYour data stays safe in your Google account. You can reconnect any time.')) return;
+  try { localStorage.removeItem(CFG_KEY); } catch (e) {} location.reload();
+}
+
 const authMsg = e => ({
   'auth/unauthorized-domain': `This domain isn't authorized yet. In Firebase Console > Authentication > Settings > Authorized domains, add "${location.hostname}".`,
   'auth/operation-not-allowed': 'Google sign-in is not enabled. In Firebase Console > Authentication > Sign-in method, enable Google.',
@@ -194,13 +222,28 @@ async function doSignIn() {
 async function doSignOut() { await flush(); try { await fb.au.signOut(fb.auth); } catch (e) { console.error(e); } }
 
 function renderAcct() {
-  $('#acct').innerHTML = `<span id="sync" class="mute">${esc(syncMsg)}</span>` + (user ? `<span class="mute">${esc(user.email || user.displayName || '')}</span><button class="b" data-a="signout">Sign out</button>` : '');
+  $('#acct').innerHTML = `<span id="sync" class="mute">${esc(syncMsg)}</span>` + (user ? `<span class="mute">${esc(user.email || user.displayName || '')}</span><button class="b" data-a="signout">Sign out</button>` : !FIREBASE_CONFIG && authState == 'in' ? '<button class="b" data-a="cfgopen">Connect Firebase</button>' : '');
+}
+function setupGate() {
+  const local = !FIREBASE_CONFIG;
+  return `<div class="card gate" style="max-width:600px;text-align:left"><h3 style="margin-top:0;font-size:20px">Connect your Firebase</h3>
+    <p style="margin-bottom:12px">Paste your web app config to sync with your own Firebase project and sign in with Google. Find it in <b>Firebase Console &gt; Project settings &gt; Your apps &gt; Web app &gt; Config</b>. It stays in this browser.</p>
+    <textarea id="cfgin" rows="9" spellcheck="false" placeholder='const firebaseConfig = {\n  apiKey: "...",\n  authDomain: "...",\n  projectId: "...",\n  appId: "..."\n};'>${esc(cfgDraft)}</textarea>
+    <div class="row"><label style="flex:1 1 100%">…or choose the config as a file<input type="file" id="cfgfile" accept=".json,.js,.txt,text/plain,application/json"></label></div>
+    <div class="row"><button class="b p" data-a="cfgsave">Connect</button>${local ? '<button class="b" data-a="uselocal">Use without sync</button>' : ''}${FIREBASE_CONFIG ? '<button class="b" data-a="cfgcancel">Cancel</button>' : localStorage.getItem(MODE_KEY) == 'local' ? '<button class="b" data-a="cfgcancel">Cancel</button>' : ''}${FIREBASE_CONFIG && !BUILT_IN_CONFIG ? '<button class="b d" data-a="cfgdisconnect">Disconnect</button>' : ''}</div>
+    ${cfgErr ? `<div class="err" style="text-align:left">${esc(cfgErr)}</div>` : ''}
+    ${location.protocol == 'file:' ? '<div class="err" style="text-align:left">Google sign-in does not work from a local file. Host this page (https or localhost).</div>' : ''}
+    <details class="nt" style="margin-top:14px"><summary>One-time Firebase setup</summary><div class="mute" style="line-height:1.7;margin-top:6px">
+      1. Authentication &gt; Sign-in method: enable <b>Google</b>.<br>2. Authentication &gt; Settings &gt; Authorized domains: add <b>${esc(location.hostname || 'your domain')}</b>.<br>3. Create a Firestore database and set these rules:
+      <pre style="white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0 0;font-size:12px">rules_version = '2';\nservice cloud.firestore { match /databases/{db}/documents {\n  match /users/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid; }\n} }</pre></div></details></div>`;
 }
 function gate() {
+  if (authState == 'setup') return setupGate();
   if (authState == 'init' || authState == 'loading') return '<div class="empty">Loading…</div>';
-  if (authState == 'error') return `<div class="card gate"><div class="err" style="margin:0">${esc(authErr)}</div>${user ? '<p></p><button class="b" data-a="signout">Sign out</button>' : ''}</div>`;
+  if (authState == 'error') return `<div class="card gate"><div class="err" style="margin:0">${esc(authErr)}</div><p></p>${user ? '<button class="b" data-a="signout">Sign out</button> ' : ''}<button class="b" data-a="cfgopen">Change Firebase config</button></div>`;
   return `<div class="card gate"><h3 style="margin-top:0;font-size:20px">Sign in to continue</h3><p>Your prizes, wishlists and notes sync to your Google account across all your devices.</p>
     <button class="b p" data-a="signin" style="padding:10px 20px">Continue with Google</button>
+    <div style="margin-top:14px"><button class="b" data-a="cfgopen" style="border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline">Change Firebase config</button></div>
     ${authErr ? `<div class="err">${esc(authErr)}</div>` : ''}${location.protocol == 'file:' ? '<div class="err">Sign-in does not work from a local file. Open this page from a web address (https or localhost).</div>' : ''}</div>`;
 }
 const commit = () => { save(); render(); };
@@ -519,6 +562,11 @@ const val = (box, sel) => box.querySelector(sel).value.trim();
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, card = b.closest('.card'), p = card && P(b), l = card && L(b);
+  if (a == 'cfgsave') return saveCfg();
+  if (a == 'cfgopen') return openSetup();
+  if (a == 'cfgcancel') return cancelSetup();
+  if (a == 'uselocal') return useLocal();
+  if (a == 'cfgdisconnect') return disconnect();
   if (a == 'signin') return doSignIn();
   if (a == 'signout') return doSignOut();
   if (a == 'tab') { tab = b.dataset.t; return render(); }
@@ -567,7 +615,9 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('change', e => {
-  const t = e.target, k = t.dataset.k; if (!k || k == 'pn') return;
+  const t = e.target, k = t.dataset.k;
+  if (t.id == 'cfgfile') { t.files[0]?.text().then(x => { cfgDraft = x; $('#cfgin').value = x; }); return; }
+  if (!k || k == 'pn') return;
   if (k[0] == 'n') {   // notes + item-notes fields: save quietly, no re-render
     const n = getNote(nOpen);
     if (n && k == 'ndate') { n.date = t.value || n.date; touch(n); save(); }
