@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prize Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#0b0b0b;--ink:#f2f2f2;--mute:#8c8c8c;--line:#262626;--save:#35c2b4;--lose:#ef7b72;--win:#e8b04a;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+header{padding:20px 16px 0;max-width:980px;margin:auto}
+h1{margin:0 0 12px;font-size:26px;font-weight:800;letter-spacing:-.02em}
+nav{display:flex;gap:4px;border-bottom:2px solid var(--line)}
+nav button{background:none;border:0;padding:10px 16px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+nav button.on{color:var(--ink);border-color:var(--save)}
+main{max-width:980px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;border-left:5px solid var(--line)}
+.stat b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em}
+.stat span{color:var(--mute);font-size:13px}
+.s-win{border-left-color:var(--win)}.s-win b{color:var(--win)}
+.s-lose{border-left-color:var(--lose)}.s-lose b{color:var(--lose)}
+.s-save{border-left-color:var(--save)}.s-save b{color:var(--save)}
+input,textarea{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--save);outline-offset:1px}
+button.b{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:7px 12px;cursor:pointer}
+button.b.p{background:var(--save);border-color:var(--save);color:#000}
+button.b.d{color:var(--lose)}
+button.b.w{background:var(--lose);border-color:var(--lose);color:#000}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.row>input{flex:1 1 120px}
+.name{font-size:18px;font-weight:800;flex:2 1 200px!important;border-color:transparent}
+.name:hover,.name:focus{border-color:var(--line)}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px;flex:1 1 130px}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--save)}
+.done .bar i{background:var(--win)}
+.mute{color:var(--mute);font-size:13px}
+.logs{margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:8px}
+h3{margin:14px 0 4px;font-size:15px}
+.reset{font-size:13px;padding:8px 10px;border-left:4px solid var(--lose);background:color-mix(in srgb,var(--lose) 8%,transparent);margin:6px 0;border-radius:0 7px 7px 0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--line)}
+.empty{text-align:center;color:var(--mute);padding:26px}
+a{color:var(--save)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.top h1{margin:0 0 12px}
+#acct{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;padding-top:6px}#acct .b{padding:4px 10px;font-size:12px}
+.gate{max-width:420px;margin:48px auto;text-align:center;padding:28px}.gate p{color:var(--mute);margin:8px 0 18px}.gate .err{color:var(--lose);font-size:13px;margin:16px 0 0;line-height:1.5}
+textarea{width:100%;resize:vertical;min-height:90px;margin-top:6px;line-height:1.5;border:1px solid var(--line);border-radius:7px;padding:8px 9px}
+.item{border-bottom:1px solid var(--line);padding:4px 0 6px}.item:last-of-type{border-bottom:0}
+details.nt>summary{cursor:pointer;font-size:13px;color:var(--mute);padding:2px 0;list-style:none}
+details.nt>summary::before{content:'▸ '}details.nt[open]>summary::before{content:'▾ '}
+.grow{flex:1}.crumb{flex:1;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.chip{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:20px;padding:3px 11px;cursor:pointer}
+.chip:hover{color:var(--ink)}.chip.on{background:var(--ink);color:#000;border-color:var(--ink)}
+.tg{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:600;padding:2px 9px;border:1px solid var(--line);border-radius:20px;color:var(--mute)}
+.tg button{background:none;border:0;color:inherit;cursor:pointer;font-size:11px;padding:0}.tg button:hover{color:var(--lose)}
+.fold{display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 16px}.fold:hover,.pickrow:hover{border-color:var(--mute)}
+.fold b{flex:1;font-size:18px;word-break:break-word}
+.selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px solid var(--ink);border-radius:var(--r);padding:8px 12px;margin-bottom:14px;background:var(--card)}
+.selbar span{margin-right:auto;font-size:13px;color:var(--mute)}.selbar button:disabled{opacity:.35;cursor:default}
+.pickrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer;padding:12px 16px}.pickrow.sel{border-color:var(--ink)}
+.ck{width:18px;height:18px;border:1.5px solid var(--line);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#000;flex:none}.sel .ck{background:var(--ink);border-color:var(--ink)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;width:min(100%,420px);max-height:85vh;overflow:auto}
+.opt{display:block;width:100%;text-align:left;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:11px 13px;margin:8px 0;cursor:pointer}.opt:hover{border-color:var(--ink)}
+select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
+select:focus{outline:2px solid var(--save);outline-offset:1px}
+nav{overflow-x:auto}nav button{white-space:nowrap}
+.ntitle{width:100%;font-size:24px;font-weight:800;letter-spacing:-.02em;border-color:transparent;padding:8px 4px;margin:10px 0 2px}
+.ntitle:hover,.ntitle:focus{border-color:var(--line)}
+.nbody{min-height:55vh;font-size:15px;line-height:1.6}
+.nrow{cursor:pointer;padding:12px 16px}.nrow:hover{border-color:var(--mute)}.nrow.sel{border-color:var(--ink)}
+.nprev{margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+</style>
+</head>
+<body>
+<header><div class="top"><h1>Prize Tracker</h1><div id="acct"></div></div>
+<nav id="nav"></nav></header>
+<main id="app"></main>
+<div id="modal"></div>
+
+<script type="module">
+/* ---------- Firebase + Google sign-in (optional) ----------
+   1. Firebase Console > Build > Authentication > Sign-in method: enable "Google".
+   2. Authentication > Settings > Authorized domains: add the domain this page is served from.
+   3. Build > Firestore Database: create it, then set these rules:
+        rules_version = '2';
+        service cloud.firestore { match /databases/{db}/documents {
+          match /users/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid; }
+        } }
+   4. Project settings > Your apps > Web app: paste its config below.
+   Leave as null to run without sign-in (data stays in this browser).
+   Data is stored per user at users/{uid}. Sign-in does not work from a file:// page. */
+const FIREBASE_CONFIG = null;
+// const FIREBASE_CONFIG = { apiKey:"...", authDomain:"...", projectId:"...", appId:"..." };
+const CUR = '$';          // change currency symbol here
+const KEY = 'prizeTracker.v1';
+
+let S = { prizes: [], lists: [], folders: [], notes: [], nfolders: [] }, tab = 'analytics', remote = null, timer;
+let nOpen = null, nFolder = null, nSel = false, nTag = null, nQuery = '', nFocus = false, nShown = [];
+const nPicked = new Set();
+let wFolder = null, wSel = false, wTag = null, modal = null, wShown = [];
+const wPicked = new Set(), openNotes = new Set();
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const today = () => new Date().toISOString().slice(0, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => CUR + (+n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const dfmt = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }).replace(' ', '-').replace(' ', '-') : '—';
+const daysTo = d => Math.ceil((new Date(d + 'T00:00') - new Date(today() + 'T00:00')) / 864e5);
+const saved = p => p.logs.reduce((a, l) => a + (+l.amt || 0), 0);
+const lostOf = p => p.resets.reduce((a, r) => a + r.amount, 0);
+
+/* ---------- storage + Google sign-in ---------- */
+const emptyState = () => ({ prizes: [], lists: [], folders: [], notes: [], nfolders: [] });
+const normalize = () => { S.prizes ||= []; S.lists ||= []; S.folders ||= []; S.notes ||= []; S.nfolders ||= []; };
+let fb = null, user = null, ready = false, dirty = false, lastWrite = 0, unsub = null, syncMsg = '', authErr = '';
+let authState = FIREBASE_CONFIG ? 'init' : 'in';      // init | out | loading | in | error
+const needAuth = () => FIREBASE_CONFIG && authState !== 'in';
+const setSync = m => { syncMsg = m; const el = $('#sync'); if (el) el.textContent = m; };
+const resetUi = () => { tab = 'analytics'; wFolder = null; wSel = false; wTag = null; modal = null; wPicked.clear(); nOpen = null; nFolder = null; nSel = false; nTag = null; nQuery = ''; nPicked.clear(); };
+
+async function loadFirebase() {
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [app, au, fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+  const a = app.initializeApp(FIREBASE_CONFIG);
+  return { au, fs, auth: au.getAuth(a), db: fs.getFirestore(a) };
+}
+async function boot() {
+  if (!FIREBASE_CONFIG) { try { S = JSON.parse(localStorage.getItem(KEY)) || S; } catch (e) {} normalize(); setSync('Saved in this browser'); return render(); }
+  render();
+  try { fb = await loadFirebase(); }
+  catch (e) { console.error(e); authState = 'error'; authErr = 'Could not load Firebase. Check your connection and config.'; return render(); }
+  fb.au.onAuthStateChanged(fb.auth, onUser);
+}
+function onUser(u) {
+  if (unsub) { unsub(); unsub = null; }
+  clearTimeout(timer); dirty = false; ready = false; remote = null;
+  if (!u) { user = null; S = emptyState(); resetUi(); authState = 'out'; setSync(''); return render(); }
+  user = u; authState = 'loading'; authErr = ''; render();
+  const ref = fb.fs.doc(fb.db, 'users', u.uid); remote = { ref };
+  unsub = fb.fs.onSnapshot(ref, snap => onSnap(snap, ref), err => {
+    console.error(err); authState = 'error';
+    authErr = err.code == 'permission-denied' ? 'Firestore denied access. Check the security rules (see the setup notes at the top of the file).' : 'Could not load your data (' + (err.code || 'error') + ').';
+    render();
+  });
+}
+function onSnap(snap, ref) {
+  if (!snap.exists()) {
+    if (ready) return;
+    // first sign-in on this account: bring over any data saved in this browser before sign-in existed
+    let init = null;
+    try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && (o.prizes?.length || o.lists?.length || o.notes?.length)) init = o; } catch (e) {}
+    S = init || emptyState(); normalize(); ready = true; authState = 'in'; lastWrite = Date.now();
+    fb.fs.setDoc(ref, { state: JSON.stringify(S), updated: lastWrite }).then(() => { if (init) { try { localStorage.removeItem(KEY); } catch (e) {} } setSync('Saved'); }).catch(e => { console.error(e); setSync('Not saved — ' + (e.code || 'error')); });
+    return render();
+  }
+  if (snap.metadata.hasPendingWrites || dirty) return;            // our own write, or unsent local edits win
+  const d = snap.data();
+  if (ready && d.updated === lastWrite) return;                    // echo of our own save
+  try { S = JSON.parse(d.state); } catch (e) { console.error(e); return; }
+  normalize(); ready = true; authState = 'in'; setSync('Synced');
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && $('#app').contains(document.activeElement);
+  if (!typing) render();
+}
+function save() {
+  if (!FIREBASE_CONFIG) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} return; }
+  if (!remote || !ready) return;
+  dirty = true; setSync('Saving…'); clearTimeout(timer); timer = setTimeout(flush, 400);
+}
+async function flush() {
+  if (!dirty || !remote) return;
+  clearTimeout(timer); dirty = false; lastWrite = Date.now();
+  try { await fb.fs.setDoc(remote.ref, { state: JSON.stringify(S), updated: lastWrite }); setSync('Saved'); }
+  catch (e) { console.error(e); setSync('Not saved — ' + (e.code || 'error')); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+const authMsg = e => ({
+  'auth/unauthorized-domain': `This domain isn't authorized yet. In Firebase Console > Authentication > Settings > Authorized domains, add "${location.hostname}".`,
+  'auth/operation-not-allowed': 'Google sign-in is not enabled. In Firebase Console > Authentication > Sign-in method, enable Google.',
+  'auth/network-request-failed': 'Network error. Check your connection and try again.'
+}[e.code] || `Sign-in failed (${e.code || e.message}).`);
+async function doSignIn() {
+  authErr = ''; const prov = new fb.au.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+  try { await fb.au.signInWithPopup(fb.auth, prov); }
+  catch (e) {
+    if (e.code == 'auth/popup-blocked' || e.code == 'auth/operation-not-supported-in-this-environment') return fb.au.signInWithRedirect(fb.auth, prov);
+    if (e.code != 'auth/popup-closed-by-user' && e.code != 'auth/cancelled-popup-request') { authErr = authMsg(e); render(); }
+  }
+}
+async function doSignOut() { await flush(); try { await fb.au.signOut(fb.auth); } catch (e) { console.error(e); } }
+
+function renderAcct() {
+  $('#acct').innerHTML = `<span id="sync" class="mute">${esc(syncMsg)}</span>` + (user ? `<span class="mute">${esc(user.email || user.displayName || '')}</span><button class="b" data-a="signout">Sign out</button>` : '');
+}
+function gate() {
+  if (authState == 'init' || authState == 'loading') return '<div class="empty">Loading…</div>';
+  if (authState == 'error') return `<div class="card gate"><div class="err" style="margin:0">${esc(authErr)}</div>${user ? '<p></p><button class="b" data-a="signout">Sign out</button>' : ''}</div>`;
+  return `<div class="card gate"><h3 style="margin-top:0;font-size:20px">Sign in to continue</h3><p>Your prizes, wishlists and notes sync to your Google account across all your devices.</p>
+    <button class="b p" data-a="signin" style="padding:10px 20px">Continue with Google</button>
+    ${authErr ? `<div class="err">${esc(authErr)}</div>` : ''}${location.protocol == 'file:' ? '<div class="err">Sign-in does not work from a local file. Open this page from a web address (https or localhost).</div>' : ''}</div>`;
+}
+const commit = () => { save(); render(); };
+
+/* ---------- views ---------- */
+function analytics() {
+  const act = S.prizes.filter(p => !p.completed), won = S.prizes.filter(p => p.completed);
+  const earned = won.reduce((a, p) => a + +p.price, 0);
+  const allResets = S.prizes.flatMap(p => p.resets.map(r => ({ ...r, prize: p.name })));
+  const lost = allResets.reduce((a, r) => a + r.amount, 0);
+  const grand = act.reduce((a, p) => a + saved(p), 0), target = act.reduce((a, p) => a + +p.price, 0);
+  const lostDays = allResets.reduce((a, r) => a + r.days, 0), lostEntries = allResets.reduce((a, r) => a + r.count, 0);
+  return `<div class="grid">
+    <div class="stat s-win"><b>${money(earned)}</b><span>Earned till now (${won.length} prize${won.length == 1 ? '' : 's'} won)</span></div>
+    <div class="stat s-lose"><b>${money(lost)}</b><span>Lost till now (${allResets.length} reset${allResets.length == 1 ? '' : 's'})</span></div>
+    <div class="stat s-save"><b>${money(grand)}</b><span>Grand saving across ${act.length} in-progress prize${act.length == 1 ? '' : 's'}</span></div>
+    <div class="stat"><b>${money(Math.max(target - grand, 0))}</b><span>Still to save (target ${money(target)})</span></div>
+    <div class="stat"><b>${lostDays}</b><span>Saving days lost (${lostEntries} entries wiped)</span></div>
+    <div class="stat"><b>${earned + lost ? Math.round(earned / (earned + lost) * 100) : 0}%</b><span>Won vs lost, by amount</span></div></div>
+  <div class="card"><h3 style="margin-top:0">In progress</h3>${act.length ? act.map(p => {
+    const pc = Math.min(100, saved(p) / p.price * 100 || 0), d = p.expected ? daysTo(p.expected) : null;
+    return `<div style="margin:12px 0"><div class="row" style="justify-content:space-between;margin:0"><b>${esc(p.name)}</b><span class="mute">${money(saved(p))} / ${money(p.price)}${d === null ? '' : d >= 0 ? ` · ${d} days left` : ` · ${-d} days overdue`}</span></div><div class="bar"><i style="width:${pc}%"></i></div></div>`;
+  }).join('') : '<div class="empty">No prizes in progress. Add one in Prize Tracker.</div>'}</div>
+  <div class="card"><h3 style="margin-top:0">Reset history (what you gave up)</h3>${allResets.length ? allResets.sort((a, b) => b.date.localeCompare(a.date)).map(r =>
+    `<div class="reset"><b>${esc(r.prize)}</b> · reset #${r.n} on ${dfmt(r.date)}: lost ${money(r.amount)} across ${r.count} saving entr${r.count == 1 ? 'y' : 'ies'} on ${r.days} day${r.days == 1 ? '' : 's'}</div>`).join('') : '<div class="empty">No resets yet. Keep it that way.</div>'}</div>
+  <div class="card"><h3 style="margin-top:0">Prizes won</h3>${won.length ? won.map(p => `<div class="row"><span class="tag">${dfmt(p.completed)}</span><b>${esc(p.name)}</b><span class="mute">${money(p.price)}</span></div>`).join('') : '<div class="empty">Nothing won yet.</div>'}</div>`;
+}
+
+function prizeCard(p) {
+  const s = saved(p), pc = Math.min(100, s / p.price * 100 || 0), done = !!p.completed;
+  const logs = [...p.logs].sort((a, b) => a.date.localeCompare(b.date));
+  const d = p.expected && !done ? daysTo(p.expected) : null;
+  return `<div class="card ${done ? 'done' : ''}" data-id="${p.id}">
+  <div class="row"><input class="name" data-k="pf" data-f="name" value="${esc(p.name)}" aria-label="Prize name">
+    <label style="flex:0 1 110px">Price<input type="number" min="0" step="any" data-k="pf" data-f="price" value="${p.price}"></label>
+    ${done ? '<span class="tag" style="background:var(--win);color:#000">Won</span>' : ''}
+    <button class="b d" data-a="delprize">Delete</button></div>
+  <div class="row">
+    <label>Start date<input type="date" data-k="pf" data-f="start" value="${p.start || ''}"></label>
+    <label>Expected date<input type="date" data-k="pf" data-f="expected" value="${p.expected || ''}"></label>
+    <label>Completed on<input type="date" data-k="pf" data-f="completed" value="${p.completed || ''}"></label></div>
+  <div class="bar"><i style="width:${pc}%"></i></div>
+  <div class="mute">${money(s)} saved of ${money(p.price)} (${Math.round(pc)}%)${d === null ? '' : d >= 0 ? ` · ${d} days to expected date` : ` · ${-d} days past expected date`}</div>
+  <div class="logs"><b>Saving log</b>
+    ${logs.map(l => `<div class="row" data-lid="${l.id}"><input type="date" data-k="lg" data-f="date" value="${l.date}"><input type="number" min="0" step="any" data-k="lg" data-f="amt" value="${l.amt}"><button class="b d" data-a="dellog">Remove</button></div>`).join('') || '<div class="mute">No savings logged yet.</div>'}
+    <div class="row add"><input type="date" class="ld" value="${today()}"><input type="number" min="0" step="any" class="la" placeholder="Amount saved"><button class="b p" data-a="addlog">Add saving</button></div></div>
+  <details class="nt" data-nid="p${p.id}" ${openNotes.has('p' + p.id) ? 'open' : ''}><summary>Notes${p.notes ? ' •' : ''}</summary><textarea data-k="pn" placeholder="Brainstorm, plans, ideas…">${esc(p.notes)}</textarea></details>
+  <div class="row">
+    ${done ? '<button class="b" data-a="reopen">Reopen prize</button>' : `<button class="b p" data-a="complete">Mark complete</button><button class="b w" data-a="reset">Reset saving (penalty)</button>`}
+    <span class="mute">${p.resets.length ? `Resets: ${p.resets.length} · lost ${money(lostOf(p))}` : ''}</span></div>
+  ${p.resets.length ? `<details><summary class="mute">Reset history</summary>${p.resets.map(r => `<div class="reset">Reset #${r.n} · ${dfmt(r.date)}: lost ${money(r.amount)}, ${r.count} entries, ${r.days} days of effort</div>`).join('')}</details>` : ''}
+  </div>`;
+}
+
+function prizes() {
+  const act = S.prizes.filter(p => !p.completed), won = S.prizes.filter(p => p.completed);
+  return `<div class="card add" id="newprize"><b>New prize</b><div class="row">
+    <input class="pn" placeholder="Prize name"><input class="pp" type="number" min="0" step="any" placeholder="Price">
+    <label>Start<input class="ps" type="date" value="${today()}"></label><label>Expected<input class="pe" type="date"></label>
+    <button class="b p" data-a="addprize">Add prize</button></div></div>
+  ${act.map(prizeCard).join('') || '<div class="empty">No prizes in progress yet.</div>'}
+  ${won.length ? '<h3>Completed</h3>' + won.map(prizeCard).join('') : ''}`;
+}
+
+const tagsOf = l => l.tags || [];
+const allTags = () => [...new Set(S.lists.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b));
+const fcount = id => S.lists.filter(l => l.folderId === id).length;
+const tagHtml = (t, x) => `<span class="tg">${esc(t)}${x ? `<button data-a="${x === true ? 'rmtag' : x}" data-t="${esc(t)}" title="Remove tag">✕</button>` : ''}</span>`;
+
+function itemRow(i) {
+  return `<div class="item" data-iid="${i.id}"><div class="row"><input data-k="it" data-f="name" value="${esc(i.name)}" placeholder="Prize name"><input type="number" min="0" step="any" data-k="it" data-f="price" value="${i.price}" placeholder="Price" style="max-width:110px"><input type="url" data-k="it" data-f="link" value="${esc(i.link)}" placeholder="https://…">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">Open</a>` : ''}<button class="b" data-a="toprize">Start saving</button><button class="b d" data-a="delitem">Remove</button></div>
+  <details class="nt" data-nid="${i.id}" ${openNotes.has(i.id) ? 'open' : ''}><summary>Notes${i.notes ? ' •' : ''}</summary><textarea data-k="nt" placeholder="Brainstorm, pros/cons, how to earn it…">${esc(i.notes)}</textarea></details></div>`;
+}
+
+function wishlist() {
+  if (wFolder && !S.folders.some(f => f.id === wFolder)) wFolder = null;
+  const fo = S.folders.find(f => f.id === wFolder);
+  const scope = S.lists.filter(l => wFolder ? l.folderId === wFolder : !S.folders.some(f => f.id === l.folderId));
+  const used = [...new Set(scope.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b));
+  if (wTag && !used.includes(wTag)) wTag = null;
+  const shown = wTag ? scope.filter(l => tagsOf(l).includes(wTag)) : scope;
+  wShown = shown.map(l => l.id);
+  [...wPicked].forEach(id => { if (!S.lists.some(l => l.id === id)) wPicked.delete(id); });
+  const none = wPicked.size ? '' : 'disabled', allSel = shown.length && shown.every(l => wPicked.has(l.id));
+
+  const tools = `<div class="row">${fo
+    ? `<button class="b" data-a="wback">← All wishlists</button><b class="crumb">📁 ${esc(fo.name)}</b><button class="b" data-a="renamefolder" data-fid="${fo.id}">Rename</button><button class="b d" data-a="delfolder" data-fid="${fo.id}">Delete folder</button>`
+    : `<button class="b" data-a="newfolder">+ New folder</button><span class="grow"></span>`}
+    ${shown.length ? `<button class="b ${wSel ? 'p' : ''}" data-a="wsel">${wSel ? 'Cancel select' : 'Select'}</button>` : ''}</div>`;
+  const tagbar = used.length ? `<div class="row"><button class="chip ${!wTag ? 'on' : ''}" data-a="tagfilter" data-t="">All</button>${used.map(t => `<button class="chip ${wTag === t ? 'on' : ''}" data-a="tagfilter" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+  const selbar = wSel ? `<div class="selbar"><span>${wPicked.size} selected</span><button class="b" data-a="wselall">${allSel ? 'Clear' : 'Select all'}</button><button class="b" data-a="wmove" ${none}>Move</button><button class="b" data-a="wtag" ${none}>Tag</button><button class="b d" data-a="wdel" ${none}>Delete</button></div>` : '';
+  const folderRows = !wFolder && !wTag ? [...S.folders].sort((a, b) => a.name.localeCompare(b.name)).map(f => { const n = fcount(f.id);
+    return `<div class="card fold" data-a="openfolder" data-fid="${f.id}"><span>📁</span><b>${esc(f.name)}</b><span class="mute">${n} wishlist${n == 1 ? '' : 's'}</span><button class="b" data-a="renamefolder" title="Rename folder">✎</button><button class="b d" data-a="delfolder" title="Delete folder">✕</button></div>`; }).join('') : '';
+
+  const cards = shown.map(l => {
+    const items = l.items.length;
+    if (wSel) return `<div class="card pickrow ${wPicked.has(l.id) ? 'sel' : ''}" data-id="${l.id}" data-a="wpick"><span class="ck">${wPicked.has(l.id) ? '✓' : ''}</span><b class="grow">${esc(l.name)}</b><span class="mute">${items} item${items == 1 ? '' : 's'}</span>${tagsOf(l).map(t => tagHtml(t)).join('')}</div>`;
+    return `<div class="card" data-id="${l.id}">
+    <div class="row"><input class="name" data-k="ln" value="${esc(l.name)}" aria-label="Wishlist name"><span class="mute">${items} item${items == 1 ? '' : 's'} · ${money(l.items.reduce((a, i) => a + +i.price, 0))}</span><button class="b d" data-a="dellist">Delete</button></div>
+    <div class="row">${tagsOf(l).map(t => tagHtml(t, true)).join('')}<button class="chip" data-a="tagone">+ Tag</button></div>
+    ${l.items.map(itemRow).join('')}
+    <div class="row add"><input class="in" placeholder="Prize name"><input class="ip" type="number" min="0" step="any" placeholder="Price" style="max-width:110px"><input class="il" type="url" placeholder="Website link"><button class="b p" data-a="additem">Add item</button></div></div>`;
+  }).join('');
+  const empty = !cards && !folderRows ? `<div class="empty">${wFolder ? 'This folder is empty.' : wTag ? 'No wishlists with this tag.' : 'Create a wishlist to start collecting ideas.'}</div>` : '';
+
+  return `${tools}${tagbar}${selbar}
+  <div class="card add"><div class="row"><input class="wn" placeholder="${fo ? 'New wishlist in ' + esc(fo.name) : 'New wishlist name'}"><button class="b p" data-a="addlist">Create wishlist</button></div></div>
+  ${folderRows}${cards}${empty}`;
+}
+
+/* ---------- notes ---------- */
+const cmp = (a, b) => a.localeCompare(b);
+const nTags = n => n.tags || [];
+const nAllTags = () => [...new Set(S.notes.flatMap(nTags))].sort(cmp);
+const nFolderOf = n => S.nfolders.find(f => f.id === n.folderId);
+const nCount = id => S.notes.filter(n => n.folderId === id).length;
+const wordCount = t => (String(t).match(/\S+/g) || []).length;
+const getNote = id => S.notes.find(n => n.id === id);
+const touch = n => { n.updated = Date.now(); };
+
+function nResults() {
+  if (nFolder && !S.nfolders.some(f => f.id === nFolder)) nFolder = null;
+  const q = nQuery.trim().toLowerCase();
+  let list = q ? S.notes.filter(n => `${n.title} ${n.body} ${nTags(n).join(' ')}`.toLowerCase().includes(q))
+               : S.notes.filter(n => nFolder ? n.folderId === nFolder : !nFolderOf(n));
+  if (nTag) list = list.filter(n => nTags(n).includes(nTag));
+  list = [...list].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || 0) - (a.updated || 0));
+  nShown = list.map(n => n.id);
+  [...nPicked].forEach(id => { if (!getNote(id)) nPicked.delete(id); });
+  const none = nPicked.size ? '' : 'disabled', allSel = nShown.length && nShown.every(id => nPicked.has(id));
+  const selbar = nSel ? `<div class="selbar"><span>${nPicked.size} selected</span><button class="b" data-a="n-selall">${allSel ? 'Clear' : 'Select all'}</button><button class="b" data-a="n-move" ${none}>Move</button><button class="b" data-a="n-tag" ${none}>Tag</button><button class="b d" data-a="n-del" ${none}>Delete</button></div>` : '';
+  const folderRows = !nFolder && !q && !nTag ? [...S.nfolders].sort((a, b) => cmp(a.name, b.name)).map(f => { const c = nCount(f.id);
+    return `<div class="card fold" data-a="n-fopen" data-nfid="${f.id}"><span>📁</span><b>${esc(f.name)}</b><span class="mute">${c} note${c == 1 ? '' : 's'}</span><button class="b" data-a="n-fren" title="Rename folder">✎</button><button class="b d" data-a="n-fdel" title="Delete folder">✕</button></div>`; }).join('') : '';
+  const rows = list.map(n => {
+    const on = nPicked.has(n.id), fo = q && nFolderOf(n);
+    return `<div class="card nrow ${nSel && on ? 'sel' : ''}" data-a="${nSel ? 'n-pick' : 'n-open'}" data-noteid="${n.id}">
+      <div class="row" style="margin:0">${nSel ? `<span class="ck">${on ? '✓' : ''}</span>` : ''}<b class="grow">${n.pinned ? '📌 ' : ''}${esc(n.title || 'Untitled')}</b><span class="mute">${dfmt(n.date)}</span></div>
+      ${n.body.trim() ? `<div class="mute nprev">${esc(n.body.trim().replace(/\s+/g, ' ').slice(0, 160))}</div>` : ''}
+      ${nTags(n).length || fo ? `<div class="row" style="margin-bottom:0">${fo ? `<span class="mute">📁 ${esc(fo.name)}</span>` : ''}${nTags(n).map(t => tagHtml(t)).join('')}</div>` : ''}</div>`; }).join('');
+  const empty = !rows && !folderRows ? `<div class="empty">${q ? 'No notes match your search.' : nTag ? 'No notes with this tag.' : nFolder ? 'This folder is empty.' : 'No notes yet. Tap “+ New note”.'}</div>` : '';
+  return selbar + folderRows + rows + empty;
+}
+
+function notes() {
+  if (nOpen) return noteEditor();
+  if (nFolder && !S.nfolders.some(f => f.id === nFolder)) nFolder = null;
+  const fo = S.nfolders.find(f => f.id === nFolder);
+  const scope = S.notes.filter(n => nFolder ? n.folderId === nFolder : !nFolderOf(n));
+  const used = [...new Set(scope.flatMap(nTags))].sort(cmp);
+  if (nTag && !used.includes(nTag)) nTag = null;
+  const tools = `<div class="row">${fo
+    ? `<button class="b" data-a="n-fback">← All notes</button><b class="crumb">📁 ${esc(fo.name)}</b><button class="b p" data-a="n-new">+ New note</button><button class="b" data-a="n-fren" data-nfid="${fo.id}">Rename</button><button class="b d" data-a="n-fdel" data-nfid="${fo.id}">Delete folder</button>`
+    : `<button class="b p" data-a="n-new">+ New note</button><button class="b" data-a="n-fnew">+ New folder</button><span class="grow"></span>`}
+    ${S.notes.length ? `<button class="b ${nSel ? 'p' : ''}" data-a="n-sel">${nSel ? 'Cancel select' : 'Select'}</button>` : ''}</div>`;
+  const tagbar = used.length ? `<div class="row"><button class="chip ${!nTag ? 'on' : ''}" data-a="n-filter" data-t="">All</button>${used.map(t => `<button class="chip ${nTag === t ? 'on' : ''}" data-a="n-filter" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+  return `${tools}<div class="row"><input id="nq" type="search" placeholder="Search all notes…" value="${esc(nQuery)}" style="width:100%"></div>${tagbar}<div id="nres">${nResults()}</div>`;
+}
+
+function noteEditor() {
+  const n = getNote(nOpen); if (!n) { nOpen = null; return notes(); }
+  return `<div class="row"><button class="b" data-a="n-close">← Back</button><span class="grow"></span><span class="mute" id="nwc">${wordCount(n.body)} words</span><button class="b ${n.pinned ? 'p' : ''}" data-a="n-pin">📌 ${n.pinned ? 'Pinned' : 'Pin'}</button><button class="b d" data-a="n-delone">Delete</button></div>
+  <input id="ntitle" class="ntitle" data-k="ntitle" maxlength="120" placeholder="Title" value="${esc(n.title)}">
+  <div class="row"><label style="flex:0 1 160px">Date<input type="date" data-k="ndate" value="${n.date || ''}"></label>
+    <label style="flex:0 1 230px">Folder<select data-k="nfolder"><option value="">No folder</option>${[...S.nfolders].sort((a, b) => cmp(a.name, b.name)).map(f => `<option value="${f.id}" ${n.folderId === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
+  <div class="row">${nTags(n).map(t => tagHtml(t, 'n-rmtag')).join('')}<button class="chip" data-a="n-tagone">+ Tag</button></div>
+  <textarea id="nbody" class="nbody" data-k="nbody" placeholder="Start writing…">\n${esc(n.body)}</textarea>
+  <div class="mute" style="margin-top:6px">Edited ${new Date(n.updated || Date.now()).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · saved automatically</div>`;
+}
+
+function nAddTag(ids, raw) {
+  let t = String(raw || '').trim().slice(0, 24); if (!t) return false;
+  t = nAllTags().find(x => x.toLowerCase() === t.toLowerCase()) || t;
+  S.notes.forEach(n => { if (ids.includes(n.id)) { n.tags = nTags(n); if (!n.tags.includes(t)) n.tags.push(t); touch(n); } });
+  modal = null; if (nSel) { nSel = false; nPicked.clear(); }
+  commit(); return true;
+}
+function nMoveTo(ids, fid) {
+  S.notes.forEach(n => { if (ids.includes(n.id)) { if (fid) n.folderId = fid; else delete n.folderId; } });
+  modal = null; nSel = false; nPicked.clear(); commit();
+}
+
+// notes actions (all prefixed "n-"); returns true when handled
+function nAct(a, b) {
+  if (!a.startsWith('n-')) return false;
+  const nid = b.closest('[data-noteid]')?.dataset.noteid, fid = b.closest('[data-nfid]')?.dataset.nfid;
+  const F = () => S.nfolders.find(x => x.id === fid);
+  switch (a) {
+    case 'n-new': {
+      const n = { id: uid(), title: '', body: '', date: today(), updated: Date.now(), pinned: false, tags: [], ...(nFolder ? { folderId: nFolder } : {}) };
+      S.notes.push(n); nOpen = n.id; nFocus = true; nSel = false; nPicked.clear(); commit(); scrollTo(0, 0); break;
+    }
+    case 'n-open': nOpen = nid; scrollTo(0, 0); render(); break;
+    case 'n-close': {
+      const n = getNote(nOpen);
+      if (n && !n.title.trim() && !n.body.trim() && !nTags(n).length) S.notes = S.notes.filter(x => x !== n);   // drop empty notes
+      nOpen = null; commit(); break;
+    }
+    case 'n-pin': { const n = getNote(nOpen); n.pinned = !n.pinned; commit(); break; }
+    case 'n-delone': { const n = getNote(nOpen); if (!confirm(`Delete "${n.title || 'Untitled'}"? This cannot be undone.`)) break; S.notes = S.notes.filter(x => x !== n); nOpen = null; commit(); break; }
+    case 'n-rmtag': { const n = getNote(nOpen); n.tags = nTags(n).filter(x => x !== b.dataset.t); touch(n); commit(); break; }
+    case 'n-tagone': modal = { type: 'ntag', ids: [nOpen] }; render(); break;
+    case 'n-fnew': { const n = askFolder('New folder name'); if (n) { S.nfolders.push({ id: uid(), name: n }); commit(); } break; }
+    case 'n-fopen': nFolder = fid; nTag = null; nQuery = ''; nPicked.clear(); render(); break;
+    case 'n-fback': nFolder = null; nTag = null; nPicked.clear(); render(); break;
+    case 'n-fren': { const n = askFolder('Rename folder', F().name); if (n) { F().name = n; commit(); } break; }
+    case 'n-fdel': {
+      const f = F(), c = nCount(fid);
+      if (!confirm(`Delete folder "${f.name}"?` + (c ? `\n\nIts ${c} note${c == 1 ? '' : 's'} will not be deleted. They move back to All notes.` : ''))) break;
+      S.notes.forEach(x => { if (x.folderId === fid) delete x.folderId; });
+      S.nfolders = S.nfolders.filter(x => x !== f); if (nFolder === fid) nFolder = null; commit(); break;
+    }
+    case 'n-sel': nSel = !nSel; nPicked.clear(); render(); break;
+    case 'n-selall': { const all = nShown.every(id => nPicked.has(id)); nShown.forEach(id => all ? nPicked.delete(id) : nPicked.add(id)); render(); break; }
+    case 'n-pick': nPicked.has(nid) ? nPicked.delete(nid) : nPicked.add(nid); render(); break;
+    case 'n-move': case 'n-tag': modal = { type: a == 'n-move' ? 'nmove' : 'ntag', ids: [...nPicked] }; render(); break;
+    case 'n-del': {
+      const c = nPicked.size; if (!c || !confirm(`Delete ${c} note${c == 1 ? '' : 's'}? This cannot be undone.`)) break;
+      S.notes = S.notes.filter(x => !nPicked.has(x.id)); nSel = false; nPicked.clear(); commit(); break;
+    }
+    case 'n-filter': nTag = b.dataset.t && nTag !== b.dataset.t ? b.dataset.t : null; render(); break;
+    case 'n-mvto': nMoveTo(modal.ids, fid); break;
+    case 'n-mvnew': { const n = askFolder('New folder name'); if (n) { const id = uid(); S.nfolders.push({ id, name: n }); nMoveTo(modal.ids, id); } break; }
+    case 'n-tagpick': nAddTag(modal.ids, b.dataset.t); break;
+    case 'n-tagcustom': if (!nAddTag(modal.ids, $('#ntagin').value)) $('#ntagin').focus(); break;
+    default: return false;
+  }
+  return true;
+}
+
+function modalHtml() {
+  if (!modal) return '';
+  const isN = modal.type[0] == 'n', n = modal.ids.length, sub = `${n} ${isN ? 'note' : 'wishlist'}${n == 1 ? '' : 's'}`;
+  let title, body;
+  if (modal.type == 'nmove') {
+    title = 'Move to folder';
+    body = (nFolder ? '<button class="opt" data-a="n-mvto" data-nfid="">↩ All notes (no folder)</button>' : '') +
+      [...S.nfolders].filter(f => f.id !== nFolder).sort((a, b) => cmp(a.name, b.name)).map(f => `<button class="opt" data-a="n-mvto" data-nfid="${f.id}">📁 ${esc(f.name)}</button>`).join('') +
+      '<button class="opt" data-a="n-mvnew">+ New folder…</button>';
+  } else if (modal.type == 'ntag') {
+    title = 'Add tag';
+    body = `<div class="row">${nAllTags().map(t => `<button class="chip" data-a="n-tagpick" data-t="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="mute">No tags yet.</span>'}</div>
+      <div class="row"><input id="ntagin" maxlength="24" placeholder="New tag"><button class="b p" data-a="n-tagcustom">Add tag</button></div>`;
+  } else if (modal.type == 'move') {
+    title = 'Move to folder';
+    body = (wFolder ? '<button class="opt" data-a="mvto" data-fid="">↩ All wishlists (no folder)</button>' : '') +
+      S.folders.filter(f => f.id !== wFolder).sort((a, b) => a.name.localeCompare(b.name)).map(f => `<button class="opt" data-a="mvto" data-fid="${f.id}">📁 ${esc(f.name)}</button>`).join('') +
+      '<button class="opt" data-a="mvnew">+ New folder…</button>';
+  } else {
+    title = 'Add tag';
+    body = `<div class="row">${allTags().map(t => `<button class="chip" data-a="tagpick" data-t="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="mute">No tags yet.</span>'}</div>
+      <div class="row"><input id="tagin" maxlength="24" placeholder="New tag"><button class="b p" data-a="tagcustom">Add tag</button></div>`;
+  }
+  return `<div class="ov" data-a="mclose"><div class="dlg" data-a="noop"><b>${title}</b><div class="mute" style="margin-bottom:6px">${sub}</div>${body}<div class="row" style="margin-top:12px"><button class="b" data-a="mclose">Cancel</button></div></div></div>`;
+}
+
+function addTag(ids, raw) {
+  let t = String(raw || '').trim().slice(0, 24); if (!t) return false;
+  t = allTags().find(x => x.toLowerCase() === t.toLowerCase()) || t;
+  S.lists.forEach(l => { if (ids.includes(l.id)) { l.tags = tagsOf(l); if (!l.tags.includes(t)) l.tags.push(t); } });
+  modal = null; if (wSel) { wSel = false; wPicked.clear(); }
+  commit(); return true;
+}
+function moveTo(ids, fid) {
+  S.lists.forEach(l => { if (ids.includes(l.id)) { if (fid) l.folderId = fid; else delete l.folderId; } });
+  modal = null; wSel = false; wPicked.clear(); commit();
+}
+const askFolder = (msg, init) => (prompt(msg, init || '') || '').trim().slice(0, 60);
+
+// handles folder / tag / select actions; returns true when handled
+function wAct(a, b, l) {
+  const fid = b.closest('[data-fid]')?.dataset.fid, F = () => S.folders.find(x => x.id === fid);
+  if (a == 'noop') return true;
+  if (a == 'newfolder') { const n = askFolder('New folder name'); if (n) { S.folders.push({ id: uid(), name: n }); commit(); } return true; }
+  if (a == 'openfolder') { wFolder = fid; wTag = null; wPicked.clear(); render(); return true; }
+  if (a == 'wback') { wFolder = null; wTag = null; wPicked.clear(); render(); return true; }
+  if (a == 'renamefolder') { const n = askFolder('Rename folder', F().name); if (n) { F().name = n; commit(); } return true; }
+  if (a == 'delfolder') {
+    const f = F(), c = fcount(fid);
+    if (!confirm(`Delete folder "${f.name}"?` + (c ? `\n\nIts ${c} wishlist${c == 1 ? '' : 's'} will not be deleted. They move back to All wishlists.` : ''))) return true;
+    S.lists.forEach(x => { if (x.folderId === fid) delete x.folderId; });
+    S.folders = S.folders.filter(x => x !== f); if (wFolder === fid) wFolder = null; commit(); return true;
+  }
+  if (a == 'wsel') { wSel = !wSel; wPicked.clear(); render(); return true; }
+  if (a == 'wselall') { const all = wShown.every(id => wPicked.has(id)); wShown.forEach(id => all ? wPicked.delete(id) : wPicked.add(id)); render(); return true; }
+  if (a == 'wpick') { wPicked.has(l.id) ? wPicked.delete(l.id) : wPicked.add(l.id); render(); return true; }
+  if (a == 'wmove' || a == 'wtag') { modal = { type: a == 'wmove' ? 'move' : 'tag', ids: [...wPicked] }; render(); return true; }
+  if (a == 'tagone') { modal = { type: 'tag', ids: [l.id] }; render(); return true; }
+  if (a == 'wdel') {
+    const n = wPicked.size; if (!n || !confirm(`Delete ${n} wishlist${n == 1 ? '' : 's'} and all their items? This cannot be undone.`)) return true;
+    S.lists = S.lists.filter(x => !wPicked.has(x.id)); wSel = false; wPicked.clear(); commit(); return true;
+  }
+  if (a == 'rmtag') { l.tags = tagsOf(l).filter(x => x !== b.dataset.t); commit(); return true; }
+  if (a == 'tagfilter') { wTag = b.dataset.t && wTag !== b.dataset.t ? b.dataset.t : null; render(); return true; }
+  if (a == 'mclose') { modal = null; render(); return true; }
+  if (a == 'mvto') { moveTo(modal.ids, fid); return true; }
+  if (a == 'mvnew') { const n = askFolder('New folder name'); if (n) { const id = uid(); S.folders.push({ id, name: n }); moveTo(modal.ids, id); } return true; }
+  if (a == 'tagpick') { addTag(modal.ids, b.dataset.t); return true; }
+  if (a == 'tagcustom') { if (!addTag(modal.ids, $('#tagin').value)) $('#tagin').focus(); return true; }
+  return false;
+}
+
+function render() {
+  renderAcct();
+  if (needAuth()) { $('#nav').innerHTML = ''; $('#modal').innerHTML = ''; $('#app').innerHTML = gate(); return; }
+  $('#nav').innerHTML = [['analytics', 'Analytics'], ['prizes', 'Prize Tracker'], ['wishlist', 'Wishlist'], ['notes', 'Notes']].map(([k, t]) => `<button data-a="tab" data-t="${k}" class="${tab == k ? 'on' : ''}">${t}</button>`).join('') + '<button class="b d" data-a="master" style="margin:0 0 6px auto" title="Testing only: wipes all data">Master reset</button>';
+  $('#app').innerHTML = { analytics, prizes, wishlist, notes }[tab]();
+  $('#modal').innerHTML = modalHtml();
+  if (nFocus) { nFocus = false; $('#ntitle')?.focus(); }
+}
+
+/* ---------- events ---------- */
+const P = el => S.prizes.find(p => p.id === el.closest('[data-id]')?.dataset.id);
+const L = el => S.lists.find(l => l.id === el.closest('[data-id]')?.dataset.id);
+const val = (box, sel) => box.querySelector(sel).value.trim();
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, card = b.closest('.card'), p = card && P(b), l = card && L(b);
+  if (a == 'signin') return doSignIn();
+  if (a == 'signout') return doSignOut();
+  if (a == 'tab') { tab = b.dataset.t; return render(); }
+  if (wAct(a, b, l)) return;
+  if (nAct(a, b)) return;
+  if (a == 'master') {
+    if (!confirm('MASTER RESET\n\nThis deletes ALL prizes, saving logs, reset history, Earned/Lost totals and wishlists and notes' + (remote ? ', including the data stored in Firestore' : '') + '. This cannot be undone.')) return;
+    if (prompt('Type RESET to confirm.') !== 'RESET') return;
+    S = { prizes: [], lists: [], folders: [], notes: [], nfolders: [] }; tab = 'analytics'; nOpen = null; nFolder = null; nSel = false; nTag = null; nQuery = ''; nPicked.clear(); wFolder = null; wSel = false; wTag = null; modal = null; wPicked.clear(); return commit();
+  }
+  if (a == 'addprize') {
+    const name = val(card, '.pn'), price = +val(card, '.pp');
+    if (!name || !(price > 0)) return alert('Enter a prize name and a price above 0.');
+    S.prizes.push({ id: uid(), name, price, start: val(card, '.ps'), expected: val(card, '.pe'), completed: '', logs: [], resets: [] });
+  }
+  else if (a == 'delprize') { if (!confirm(`Delete "${p.name}"? Its saving logs and reset history go with it.`)) return; S.prizes = S.prizes.filter(x => x !== p); }
+  else if (a == 'addlog') {
+    const amt = +val(card, '.la'), date = val(card, '.ld');
+    if (!(amt > 0) || !date) return alert('Enter an amount above 0 and a date.');
+    p.logs.push({ id: uid(), amt, date });
+  }
+  else if (a == 'dellog') { const id = b.closest('[data-lid]').dataset.lid; p.logs = p.logs.filter(x => x.id !== id); }
+  else if (a == 'complete') { if (!confirm(`Mark "${p.name}" complete? ${money(p.price)} will be added to Earned till now.`)) return; p.completed = today(); }
+  else if (a == 'reopen') p.completed = '';
+  else if (a == 'reset') {
+    if (!p.logs.length) return alert('Nothing saved yet, so there is nothing to reset.');
+    const amount = saved(p), dts = p.logs.map(x => x.date).sort(), days = Math.round((new Date(dts[dts.length - 1] + 'T00:00') - new Date(dts[0] + 'T00:00')) / 864e5) + 1;
+    if (!confirm(`Reset "${p.name}"?\n\nYou will lose ${money(amount)} saved over ${days} day(s) (${p.logs.length} entries). This is recorded in Lost till now.`)) return;
+    p.resets.push({ id: uid(), n: p.resets.length + 1, date: today(), amount, count: p.logs.length, days });
+    p.logs = [];
+  }
+  else if (a == 'addlist') { const name = val(card, '.wn'); if (!name) return; S.lists.push({ id: uid(), name, items: [], tags: [], ...(wFolder ? { folderId: wFolder } : {}) }); }
+  else if (a == 'dellist') { if (!confirm(`Delete wishlist "${l.name}"?`)) return; S.lists = S.lists.filter(x => x !== l); }
+  else if (a == 'additem') {
+    const name = val(card, '.in'); if (!name) return alert('Enter a prize name.');
+    l.items.push({ id: uid(), name, price: +val(card, '.ip') || 0, link: val(card, '.il') });
+  }
+  else if (a == 'delitem') { const id = b.closest('[data-iid]').dataset.iid; l.items = l.items.filter(x => x.id !== id); }
+  else if (a == 'toprize') {
+    const it = l.items.find(x => x.id === b.closest('[data-iid]').dataset.iid);
+    if (!(it.price > 0)) return alert('Add a price to this item first.');
+    S.prizes.push({ id: uid(), name: it.name, price: it.price, start: today(), expected: '', completed: '', logs: [], resets: [], notes: it.notes || '' });
+    l.items = l.items.filter(x => x !== it); tab = 'prizes';
+  }
+  commit();
+});
+
+document.addEventListener('change', e => {
+  const t = e.target, k = t.dataset.k; if (!k || k == 'pn') return;
+  if (k[0] == 'n') {   // notes + item-notes fields: save quietly, no re-render
+    const n = getNote(nOpen);
+    if (n && k == 'ndate') { n.date = t.value || n.date; touch(n); save(); }
+    else if (n && k == 'nfolder') { if (t.value) n.folderId = t.value; else delete n.folderId; touch(n); save(); }
+    return;
+  }
+  if (k == 'pf') { const p = P(t); p[t.dataset.f] = t.dataset.f == 'price' ? Math.max(+t.value || 0, 0) : t.value.trim() || (t.dataset.f == 'name' ? p.name : ''); }
+  else if (k == 'lg') { const p = P(t), lg = p.logs.find(x => x.id === t.closest('[data-lid]').dataset.lid); if (t.dataset.f == 'amt') lg.amt = Math.max(+t.value || 0, 0); else if (t.value) lg.date = t.value; }
+  else if (k == 'ln') { const l = L(t); l.name = t.value.trim() || l.name; }
+  else if (k == 'it') { const it = L(t).items.find(x => x.id === t.closest('[data-iid]').dataset.iid); it[t.dataset.f] = t.dataset.f == 'price' ? Math.max(+t.value || 0, 0) : t.value.trim(); }
+  commit();
+});
+
+document.addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k;
+  if (t.id == 'nq') { nQuery = t.value; $('#nres').innerHTML = nResults(); return; }
+  if (k == 'ntitle' || k == 'nbody') {
+    const n = getNote(nOpen); if (!n) return;
+    n[k == 'ntitle' ? 'title' : 'body'] = t.value; touch(n);
+    if (k == 'nbody') $('#nwc').textContent = wordCount(t.value) + ' words';
+    return save();
+  }
+  if (k != 'nt' && k != 'pn') return;
+  if (k == 'pn') P(t).notes = t.value;
+  else L(t).items.find(x => x.id === t.closest('[data-iid]').dataset.iid).notes = t.value;
+  const sm = t.closest('details').querySelector('summary'); sm.textContent = 'Notes' + (t.value.trim() ? ' •' : '');
+  save();
+});
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.matches || !d.matches('details[data-nid]')) return;
+  d.open ? openNotes.add(d.dataset.nid) : openNotes.delete(d.dataset.nid);
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key == 'Escape' && modal) { modal = null; render(); }
+  if (e.key == 'Enter' && e.target.id == 'ntagin') { e.preventDefault(); nAddTag(modal.ids, e.target.value); }
+  if (e.key == 'Enter' && e.target.id == 'tagin') { e.preventDefault(); addTag(modal.ids, e.target.value); }
+});
+
+await boot();
+</script>
+</body>
+</html>
